@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Upload, Trash2, LogOut, CheckCircle2, AlertCircle } from "lucide-react";
-import { supabase } from "../supabaseClient";
+import { supabase } from "../lib/supabaseClient";
 import SEO from "../components/SEO";
 
 export default function AdminBlogs() {
