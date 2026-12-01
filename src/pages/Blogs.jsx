@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Calendar, ArrowRight, User, X } from "lucide-react";
 import { useLanguage } from "../components/LanguageProvider";
-import { supabase } from "../supabaseClient";
+import { supabase } from "../lib/supabaseClient";
 import SEO from "../components/SEO";
 
 const DEFAULT_POSTS = [
