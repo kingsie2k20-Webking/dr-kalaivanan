@@ -1,14 +1,21 @@
 import React, { useEffect, useState } from "react";
-import { Trash2, LogOut, CheckCircle2, AlertCircle } from "lucide-react";
-import { supabase } from "../lib/supabaseClient";
+import { Pencil, Trash2, LogOut, CheckCircle2, AlertCircle, X } from "lucide-react";
+import { supabase } from "../lib/supabase";
 import SEO from "../components/SEO";
 
 function extractMetadataFromHtml(html) {
   const doc = new DOMParser().parseFromString(html, "text/html");
 
-  // 1. Extract Title (from first h1/h2/h3 or strong tag)
-  const headingEl = doc.querySelector("h1, h2, h3, strong");
-  const title = headingEl?.textContent?.trim() || "Orthopaedic Health Guide";
+  // 1. Prefer explicit h1/h2/h3 title; avoid grabbing callout "In Short:" bold headers as main title
+  const headings = Array.from(doc.querySelectorAll("h1, h2, h3"));
+  const articleHeading = headings.find((el) => {
+    const txt = el.textContent?.trim() || "";
+    return txt.length > 0 && !txt.toLowerCase().startsWith("in short:");
+  });
+  const title =
+    articleHeading?.textContent?.trim() ||
+    headings[0]?.textContent?.trim() ||
+    "Orthopaedic Health Guide";
 
   // 2. Extract Cover Image URL (prefer full-res anchor href wrapping img, else img src)
   const imgEl = doc.querySelector("img");
@@ -16,14 +23,19 @@ function extractMetadataFromHtml(html) {
   const rawImage = parentLink?.getAttribute("href") || imgEl?.getAttribute("src") || "";
   const imageUrl = rawImage.trim() || null;
 
-  // 3. Extract Short Summary / Excerpt (first meaningful paragraph)
+  // 3. Extract Short Summary / Excerpt (first real body paragraph)
   const paragraphs = Array.from(doc.querySelectorAll("p"));
   const bodyPara = paragraphs.find((p) => {
-    const text = p.textContent?.trim() || "";
-    return text.length > 40 && !text.includes("Min Read");
+    const text = p.textContent?.replace(/\s+/g, " ").trim() || "";
+    return (
+      text.length > 45 &&
+      !text.toLowerCase().includes("min read") &&
+      !text.toLowerCase().includes("general information")
+    );
   });
   const fallbackText = doc.body.textContent?.replace(/\s+/g, " ").trim() || "";
-  const excerptSource = bodyPara?.textContent?.replace(/\s+/g, " ").trim() || fallbackText;
+  const excerptSource =
+    bodyPara?.textContent?.replace(/\s+/g, " ").trim() || fallbackText;
   const excerpt =
     excerptSource.length > 180
       ? `${excerptSource.slice(0, 177).trim()}...`
@@ -38,9 +50,10 @@ export default function AdminBlogs() {
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
 
-  // Simplified form states (Category + HTML Content only)
-  const [categoryEn, setCategoryEn] = useState("Orthopaedics");
-  const [categoryTa, setCategoryTa] = useState("எலும்பியல்");
+  // Form states (Create & Edit)
+  const [editingId, setEditingId] = useState(null);
+  const [categoryEn, setCategoryEn] = useState("Knee Care");
+  const [categoryTa, setCategoryTa] = useState("முழங்கால் பராமரிப்பு");
   const [htmlContent, setHtmlContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState({ type: "", message: "" });
@@ -67,7 +80,7 @@ export default function AdminBlogs() {
   async function loadPosts() {
     const { data } = await supabase
       .from("blogs")
-      .select("id, title_en, category_en, published_date, image_url")
+      .select("id, title_en, category_en, category_ta, published_date, image_url, html_content")
       .order("created_at", { ascending: false });
     if (data) setPosts(data);
   }
@@ -84,7 +97,24 @@ export default function AdminBlogs() {
     setPosts([]);
   }
 
-  async function handlePublish(e) {
+  function startEditing(post) {
+    setEditingId(post.id);
+    setCategoryEn(post.category_en || "Knee Care");
+    setCategoryTa(post.category_ta || "முழங்கால் பராமரிப்பு");
+    setHtmlContent(post.html_content || "");
+    setStatus({ type: "", message: "" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function cancelEditing() {
+    setEditingId(null);
+    setCategoryEn("Knee Care");
+    setCategoryTa("முழங்கால் பராமரிப்பு");
+    setHtmlContent("");
+    setStatus({ type: "", message: "" });
+  }
+
+  async function handleSave(e) {
     e.preventDefault();
     setSubmitting(true);
     setStatus({ type: "", message: "" });
@@ -93,34 +123,55 @@ export default function AdminBlogs() {
       const cleanedHtml = htmlContent.trim();
       const { title, imageUrl, excerpt } = extractMetadataFromHtml(cleanedHtml);
 
-      const publishedDate = new Date().toLocaleDateString("en-US", {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      });
+      if (editingId) {
+        const { error: updateError } = await supabase
+          .from("blogs")
+          .update({
+            title_en: title,
+            category_en: categoryEn.trim() || "Orthopaedics",
+            category_ta: categoryTa.trim() || "எலும்பியல்",
+            excerpt_en: excerpt,
+            html_content: cleanedHtml,
+            image_url: imageUrl,
+          })
+          .eq("id", editingId);
 
-      const { error: insertError } = await supabase.from("blogs").insert([
-        {
-          title_en: title,
-          title_ta: null,
-          category_en: categoryEn.trim() || "Orthopaedics",
-          category_ta: categoryTa.trim() || "எலும்பியல்",
-          excerpt_en: excerpt,
-          excerpt_ta: null,
-          html_content: cleanedHtml,
-          image_url: imageUrl,
-          published_date: publishedDate,
-          published: true,
-        },
-      ]);
+        if (updateError) throw updateError;
 
-      if (insertError) throw insertError;
+        setStatus({ type: "success", message: `Updated "${title}" live on /blogs!` });
+        setEditingId(null);
+        setHtmlContent("");
+      } else {
+        const publishedDate = new Date().toLocaleDateString("en-US", {
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+        });
 
-      setStatus({ type: "success", message: `Published "${title}" live to /blogs!` });
-      setHtmlContent("");
+        const { error: insertError } = await supabase.from("blogs").insert([
+          {
+            title_en: title,
+            title_ta: null,
+            category_en: categoryEn.trim() || "Orthopaedics",
+            category_ta: categoryTa.trim() || "எலும்பியல்",
+            excerpt_en: excerpt,
+            excerpt_ta: null,
+            html_content: cleanedHtml,
+            image_url: imageUrl,
+            published_date: publishedDate,
+            published: true,
+          },
+        ]);
+
+        if (insertError) throw insertError;
+
+        setStatus({ type: "success", message: `Published "${title}" live to /blogs!` });
+        setHtmlContent("");
+      }
+
       loadPosts();
     } catch (err) {
-      setStatus({ type: "error", message: err.message || "Failed to publish blog." });
+      setStatus({ type: "error", message: err.message || "Failed to save blog." });
     } finally {
       setSubmitting(false);
     }
@@ -129,7 +180,10 @@ export default function AdminBlogs() {
   async function handleDelete(id) {
     if (!window.confirm("Delete this blog post permanently?")) return;
     const { error } = await supabase.from("blogs").delete().eq("id", id);
-    if (!error) loadPosts();
+    if (!error) {
+      if (editingId === id) cancelEditing();
+      loadPosts();
+    }
   }
 
   if (!session) {
@@ -220,9 +274,23 @@ export default function AdminBlogs() {
         </div>
 
         <form
-          onSubmit={handlePublish}
+          onSubmit={handleSave}
           className="space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
         >
+          {editingId && (
+            <div className="flex items-center justify-between rounded-xl bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900">
+              <span>Editing existing blog post</span>
+              <button
+                type="button"
+                onClick={cancelEditing}
+                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-amber-900 shadow-xs hover:bg-amber-100"
+              >
+                <X size={14} />
+                Cancel Edit
+              </button>
+            </div>
+          )}
+
           {status.message && (
             <div
               className={`flex items-center gap-2 rounded-xl p-3.5 text-sm font-medium ${
@@ -273,20 +341,38 @@ export default function AdminBlogs() {
             <textarea
               rows={14}
               required
-              placeholder="Paste your complete blog HTML code here (title, cover image, and summary will be extracted automatically)..."
+              placeholder="Paste your complete blog HTML code here..."
               value={htmlContent}
               onChange={(e) => setHtmlContent(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-xs"
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="rounded-xl bg-cyan-700 px-6 py-3 text-sm font-bold text-white transition hover:bg-cyan-800 disabled:opacity-50"
-          >
-            {submitting ? "Publishing..." : "Publish Blog Now"}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-xl bg-cyan-700 px-6 py-3 text-sm font-bold text-white transition hover:bg-cyan-800 disabled:opacity-50"
+            >
+              {submitting
+                ? editingId
+                  ? "Updating..."
+                  : "Publishing..."
+                : editingId
+                ? "Update Blog Post"
+                : "Publish Blog Now"}
+            </button>
+
+            {editingId && (
+              <button
+                type="button"
+                onClick={cancelEditing}
+                className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
         </form>
 
         {posts.length > 0 && (
@@ -308,14 +394,24 @@ export default function AdminBlogs() {
                       {post.category_en} • {post.published_date}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(post.id)}
-                    className="rounded-lg p-2 text-red-600 hover:bg-red-50"
-                    title="Delete post"
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => startEditing(post)}
+                      className="rounded-lg p-2 text-cyan-700 hover:bg-cyan-50"
+                      title="Edit post"
+                    >
+                      <Pencil size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(post.id)}
+                      className="rounded-lg p-2 text-red-600 hover:bg-red-50"
+                      title="Delete post"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
