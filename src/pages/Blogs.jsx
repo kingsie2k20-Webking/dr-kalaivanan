@@ -49,6 +49,61 @@ const DEFAULT_POSTS = [
   },
 ];
 
+function formatArticleBodyHtml(rawHtml = "", coverImageUrl = "") {
+  if (!rawHtml) return "";
+
+  const doc = new DOMParser().parseFromString(rawHtml, "text/html");
+  const normalizedCover = (coverImageUrl || "").trim();
+
+  // Remove duplicate cover image blocks so only the single cover image at top is shown
+  doc.body.querySelectorAll("div.separator").forEach((sep) => {
+    const img = sep.querySelector("img");
+    const anchorHref = sep.querySelector("a")?.getAttribute("href")?.trim() || "";
+    const imgSrc = img?.getAttribute("src")?.trim() || "";
+
+    if (
+      img &&
+      (!normalizedCover ||
+        anchorHref === normalizedCover ||
+        imgSrc === normalizedCover ||
+        sep.textContent.trim() === "")
+    ) {
+      sep.remove();
+    }
+  });
+
+  // Remove any standalone image matching the modal cover image
+  if (normalizedCover) {
+    doc.body.querySelectorAll("img").forEach((img) => {
+      const src = img.getAttribute("src")?.trim() || "";
+      const parentHref = img.closest("a")?.getAttribute("href")?.trim() || "";
+      if (src === normalizedCover || parentHref === normalizedCover) {
+        const container = img.closest("div.separator, p, figure");
+        if (container && container.textContent.trim() === "") {
+          container.remove();
+        } else {
+          img.remove();
+        }
+      }
+    });
+  }
+
+  // Normalize text alignment and remove awkward horizontal offsets
+  doc.body.querySelectorAll("h1, h2, h3, h4, p, ul, ol, li, div").forEach((el) => {
+    if (el.style?.textAlign === "center") {
+      el.style.textAlign = "left";
+    }
+    if (el.style?.marginLeft) {
+      el.style.marginLeft = "0px";
+    }
+    if (el.style?.marginRight) {
+      el.style.marginRight = "0px";
+    }
+  });
+
+  return doc.body.innerHTML;
+}
+
 export default function Blogs() {
   const { language } = useLanguage();
   const ta = language === "ta";
@@ -170,7 +225,7 @@ export default function Blogs() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl sm:p-8"
+            className="relative max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-6 text-left shadow-2xl sm:p-8"
           >
             <button
               type="button"
@@ -205,11 +260,13 @@ export default function Blogs() {
 
             {activePost.htmlContent ? (
               <div
-                className="text-sm leading-relaxed text-slate-700 sm:text-base"
-                dangerouslySetInnerHTML={{ __html: activePost.htmlContent }}
+                className="max-w-none text-left text-sm leading-relaxed text-slate-700 sm:text-base [&_h2]:mt-7 [&_h2]:mb-3 [&_h2]:text-left [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-slate-900 [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:text-left [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-slate-900 [&_p]:my-3 [&_p]:text-left [&_p]:leading-relaxed [&_ul]:my-3 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_li]:leading-relaxed"
+                dangerouslySetInnerHTML={{
+                  __html: formatArticleBodyHtml(activePost.htmlContent, activePost.image),
+                }}
               />
             ) : (
-              <p className="text-sm leading-relaxed text-slate-700 sm:text-base">
+              <p className="text-left text-sm leading-relaxed text-slate-700 sm:text-base">
                 {t(activePost.excerptEn, activePost.excerptTa)}
               </p>
             )}
