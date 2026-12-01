@@ -173,11 +173,11 @@ export default function Blogs() {
               onClick={() => setActivePost(post)}
               className="group flex cursor-pointer flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-cyan-200 hover:shadow-xl"
             >
-              <div className="relative h-52 w-full overflow-hidden bg-slate-100">
+              <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
                 <img
                   src={post.image}
                   alt={post.titleEn}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute top-4 left-4 rounded-full bg-cyan-700 px-3 py-1 text-[10px] font-bold uppercase text-white shadow">
                   {t(post.categoryEn, post.categoryTa)}
@@ -254,7 +254,7 @@ export default function Blogs() {
               <img
                 src={activePost.image}
                 alt={activePost.titleEn}
-                className="mb-6 h-60 w-full rounded-2xl object-cover"
+                className="mb-6 aspect-video max-h-96 w-full rounded-2xl object-cover object-center"
               />
             )}
 
