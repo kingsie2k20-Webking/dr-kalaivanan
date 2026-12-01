@@ -6,7 +6,6 @@ import SEO from "../components/SEO";
 function extractMetadataFromHtml(html) {
   const doc = new DOMParser().parseFromString(html, "text/html");
 
-  // 1. Prefer explicit h1/h2/h3 title; avoid grabbing callout "In Short:" bold headers as main title
   const headings = Array.from(doc.querySelectorAll("h1, h2, h3"));
   const articleHeading = headings.find((el) => {
     const txt = el.textContent?.trim() || "";
@@ -17,13 +16,11 @@ function extractMetadataFromHtml(html) {
     headings[0]?.textContent?.trim() ||
     "Orthopaedic Health Guide";
 
-  // 2. Extract Cover Image URL (prefer full-res anchor href wrapping img, else img src)
   const imgEl = doc.querySelector("img");
   const parentLink = imgEl?.closest("a");
   const rawImage = parentLink?.getAttribute("href") || imgEl?.getAttribute("src") || "";
   const imageUrl = rawImage.trim() || null;
 
-  // 3. Extract Short Summary / Excerpt (first real body paragraph)
   const paragraphs = Array.from(doc.querySelectorAll("p"));
   const bodyPara = paragraphs.find((p) => {
     const text = p.textContent?.replace(/\s+/g, " ").trim() || "";
@@ -50,15 +47,12 @@ export default function AdminBlogs() {
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
 
-  // Form states (Create & Edit)
   const [editingId, setEditingId] = useState(null);
   const [categoryEn, setCategoryEn] = useState("Knee Care");
-  const [categoryTa, setCategoryTa] = useState("முழங்கால் பராமரிப்பு");
   const [htmlContent, setHtmlContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState({ type: "", message: "" });
 
-  // Existing blogs list
   const [posts, setPosts] = useState([]);
 
   useEffect(() => {
@@ -80,7 +74,7 @@ export default function AdminBlogs() {
   async function loadPosts() {
     const { data } = await supabase
       .from("blogs")
-      .select("id, title_en, category_en, category_ta, published_date, image_url, html_content")
+      .select("id, title_en, category_en, published_date, image_url, html_content")
       .order("created_at", { ascending: false });
     if (data) setPosts(data);
   }
@@ -100,7 +94,6 @@ export default function AdminBlogs() {
   function startEditing(post) {
     setEditingId(post.id);
     setCategoryEn(post.category_en || "Knee Care");
-    setCategoryTa(post.category_ta || "முழங்கால் பராமரிப்பு");
     setHtmlContent(post.html_content || "");
     setStatus({ type: "", message: "" });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -109,7 +102,6 @@ export default function AdminBlogs() {
   function cancelEditing() {
     setEditingId(null);
     setCategoryEn("Knee Care");
-    setCategoryTa("முழங்கால் பராமரிப்பு");
     setHtmlContent("");
     setStatus({ type: "", message: "" });
   }
@@ -122,14 +114,14 @@ export default function AdminBlogs() {
     try {
       const cleanedHtml = htmlContent.trim();
       const { title, imageUrl, excerpt } = extractMetadataFromHtml(cleanedHtml);
+      const cleanCategory = categoryEn.trim() || "Orthopaedics";
 
       if (editingId) {
         const { error: updateError } = await supabase
           .from("blogs")
           .update({
             title_en: title,
-            category_en: categoryEn.trim() || "Orthopaedics",
-            category_ta: categoryTa.trim() || "எலும்பியல்",
+            category_en: cleanCategory,
             excerpt_en: excerpt,
             html_content: cleanedHtml,
             image_url: imageUrl,
@@ -152,8 +144,8 @@ export default function AdminBlogs() {
           {
             title_en: title,
             title_ta: null,
-            category_en: categoryEn.trim() || "Orthopaedics",
-            category_ta: categoryTa.trim() || "எலும்பியல்",
+            category_en: cleanCategory,
+            category_ta: null,
             excerpt_en: excerpt,
             excerpt_ta: null,
             html_content: cleanedHtml,
@@ -308,30 +300,16 @@ export default function AdminBlogs() {
             </div>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block text-xs font-bold uppercase text-slate-700">
-                Category (English)
-              </label>
-              <input
-                type="text"
-                value={categoryEn}
-                onChange={(e) => setCategoryEn(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase text-slate-700">
-                Category (Tamil)
-              </label>
-              <input
-                type="text"
-                value={categoryTa}
-                onChange={(e) => setCategoryTa(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-bold uppercase text-slate-700">
+              Category
+            </label>
+            <input
+              type="text"
+              value={categoryEn}
+              onChange={(e) => setCategoryEn(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
           </div>
 
           <div>
