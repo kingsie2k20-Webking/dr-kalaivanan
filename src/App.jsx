@@ -10,13 +10,14 @@ import Services from "./pages/Services";
 import Appointment from "./pages/Appointment";
 import Contact from "./pages/Contact";
 import Facilities from "./components/Facilities";
-import Testimonials from "./pages/Testimonials"; 
+import Testimonials from "./pages/Testimonials";
 import Blogs from "./pages/Blogs";
 
 import AdminLogin from "./admin/AdminLogin";
 import Dashboard from "./admin/Dashboard";
 import AdminAppointments from "./admin/Appointments";
 import AdminEvents from "./admin/Events";
+import AdminBlogs from "./pages/AdminBlogs";
 import { LanguageProvider } from "./components/LanguageProvider";
 
 function App() {
@@ -110,6 +111,7 @@ function App() {
           <Route path="/admin" element={<AdminLayout><Dashboard /></AdminLayout>} />
           <Route path="/admin/appointments" element={<AdminLayout><AdminAppointments /></AdminLayout>} />
           <Route path="/admin/events" element={<AdminLayout><AdminEvents /></AdminLayout>} />
+          <Route path="/admin/blogs" element={<AdminLayout><AdminBlogs /></AdminLayout>} />
 
           {/* 404 Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
