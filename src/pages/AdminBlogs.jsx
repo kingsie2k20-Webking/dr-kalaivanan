@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Trash2, LogOut, CheckCircle2, AlertCircle } from "lucide-react";
-import { supabase } from "../lib/supabase";
+import { supabase } from "../lib/supabaseClient";
 import SEO from "../components/SEO";
 
 function extractMetadataFromHtml(html) {
