@@ -1,7 +1,36 @@
 import React, { useEffect, useState } from "react";
-import { Upload, Trash2, LogOut, CheckCircle2, AlertCircle } from "lucide-react";
-import { supabase } from "../lib/supabaseClient";
+import { Trash2, LogOut, CheckCircle2, AlertCircle } from "lucide-react";
+import { supabase } from "../lib/supabase";
 import SEO from "../components/SEO";
+
+function extractMetadataFromHtml(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+
+  // 1. Extract Title (from first h1/h2/h3 or strong tag)
+  const headingEl = doc.querySelector("h1, h2, h3, strong");
+  const title = headingEl?.textContent?.trim() || "Orthopaedic Health Guide";
+
+  // 2. Extract Cover Image URL (prefer full-res anchor href wrapping img, else img src)
+  const imgEl = doc.querySelector("img");
+  const parentLink = imgEl?.closest("a");
+  const rawImage = parentLink?.getAttribute("href") || imgEl?.getAttribute("src") || "";
+  const imageUrl = rawImage.trim() || null;
+
+  // 3. Extract Short Summary / Excerpt (first meaningful paragraph)
+  const paragraphs = Array.from(doc.querySelectorAll("p"));
+  const bodyPara = paragraphs.find((p) => {
+    const text = p.textContent?.trim() || "";
+    return text.length > 40 && !text.includes("Min Read");
+  });
+  const fallbackText = doc.body.textContent?.replace(/\s+/g, " ").trim() || "";
+  const excerptSource = bodyPara?.textContent?.replace(/\s+/g, " ").trim() || fallbackText;
+  const excerpt =
+    excerptSource.length > 180
+      ? `${excerptSource.slice(0, 177).trim()}...`
+      : excerptSource || "Read full orthopaedic guide.";
+
+  return { title, imageUrl, excerpt };
+}
 
 export default function AdminBlogs() {
   const [session, setSession] = useState(null);
@@ -9,16 +38,10 @@ export default function AdminBlogs() {
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
 
-  // Form states
-  const [titleEn, setTitleEn] = useState("");
-  const [titleTa, setTitleTa] = useState("");
-  const [categoryEn, setCategoryEn] = useState("Knee Care");
-  const [categoryTa, setCategoryTa] = useState("முழங்கால் பராமரிப்பு");
-  const [excerptEn, setExcerptEn] = useState("");
-  const [excerptTa, setExcerptTa] = useState("");
+  // Simplified form states (Category + HTML Content only)
+  const [categoryEn, setCategoryEn] = useState("Orthopaedics");
+  const [categoryTa, setCategoryTa] = useState("எலும்பியல்");
   const [htmlContent, setHtmlContent] = useState("");
-  const [imageFile, setImageFile] = useState(null);
-  const [imageUrlInput, setImageUrlInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState({ type: "", message: "" });
 
@@ -67,24 +90,8 @@ export default function AdminBlogs() {
     setStatus({ type: "", message: "" });
 
     try {
-      let finalImageUrl = imageUrlInput.trim();
-
-      if (imageFile) {
-        const cleanName = imageFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-        const filePath = `${Date.now()}-${cleanName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from("blog-images")
-          .upload(filePath, imageFile);
-
-        if (uploadError) throw uploadError;
-
-        const { data: urlData } = supabase.storage
-          .from("blog-images")
-          .getPublicUrl(filePath);
-
-        finalImageUrl = urlData.publicUrl;
-      }
+      const cleanedHtml = htmlContent.trim();
+      const { title, imageUrl, excerpt } = extractMetadataFromHtml(cleanedHtml);
 
       const publishedDate = new Date().toLocaleDateString("en-US", {
         month: "long",
@@ -94,14 +101,14 @@ export default function AdminBlogs() {
 
       const { error: insertError } = await supabase.from("blogs").insert([
         {
-          title_en: titleEn.trim(),
-          title_ta: titleTa.trim() || null,
+          title_en: title,
+          title_ta: null,
           category_en: categoryEn.trim() || "Orthopaedics",
           category_ta: categoryTa.trim() || "எலும்பியல்",
-          excerpt_en: excerptEn.trim(),
-          excerpt_ta: excerptTa.trim() || null,
-          html_content: htmlContent.trim(),
-          image_url: finalImageUrl || null,
+          excerpt_en: excerpt,
+          excerpt_ta: null,
+          html_content: cleanedHtml,
+          image_url: imageUrl,
           published_date: publishedDate,
           published: true,
         },
@@ -109,14 +116,8 @@ export default function AdminBlogs() {
 
       if (insertError) throw insertError;
 
-      setStatus({ type: "success", message: "Blog published live to /blogs!" });
-      setTitleEn("");
-      setTitleTa("");
-      setExcerptEn("");
-      setExcerptTa("");
+      setStatus({ type: "success", message: `Published "${title}" live to /blogs!` });
       setHtmlContent("");
-      setImageFile(null);
-      setImageUrlInput("");
       loadPosts();
     } catch (err) {
       setStatus({ type: "error", message: err.message || "Failed to publish blog." });
@@ -131,7 +132,6 @@ export default function AdminBlogs() {
     if (!error) loadPosts();
   }
 
-  // Login screen for unauthenticated visitors
   if (!session) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-16">
@@ -195,7 +195,6 @@ export default function AdminBlogs() {
     );
   }
 
-  // Authenticated Blog Upload & Management Dashboard
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-12 sm:px-8">
       <SEO title="Manage Clinic Blogs - Dr. M. Kalaivanan" path="/admin/blogs" />
@@ -220,7 +219,6 @@ export default function AdminBlogs() {
           </button>
         </div>
 
-        {/* Upload Form */}
         <form
           onSubmit={handlePublish}
           className="space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
@@ -241,35 +239,6 @@ export default function AdminBlogs() {
               <span>{status.message}</span>
             </div>
           )}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block text-xs font-bold uppercase text-slate-700">
-                Blog Title (English) *
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g., Why Does My Knee Hurt Going Down Stairs?"
-                value={titleEn}
-                onChange={(e) => setTitleEn(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase text-slate-700">
-                Blog Title (Tamil - Optional)
-              </label>
-              <input
-                type="text"
-                placeholder="தமிழ் தலைப்பு"
-                value={titleTa}
-                onChange={(e) => setTitleTa(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-              />
-            </div>
-          </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -297,66 +266,14 @@ export default function AdminBlogs() {
             </div>
           </div>
 
-          {/* Cover Image Upload or URL */}
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4">
-            <label className="flex items-center gap-2 text-xs font-bold uppercase text-slate-700">
-              <Upload size={15} className="text-cyan-700" />
-              Cover Image (Upload File OR Paste URL)
-            </label>
-            <div className="mt-2 grid gap-3 sm:grid-cols-2">
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => setImageFile(e.target.files?.[0] || null)}
-                className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
-              />
-              <input
-                type="url"
-                placeholder="Or paste image URL (https://...)"
-                value={imageUrlInput}
-                onChange={(e) => setImageUrlInput(e.target.value)}
-                className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
-              />
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block text-xs font-bold uppercase text-slate-700">
-                Short Summary / Excerpt (English) *
-              </label>
-              <textarea
-                rows={3}
-                required
-                placeholder="2-3 lines shown on the blog card..."
-                value={excerptEn}
-                onChange={(e) => setExcerptEn(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase text-slate-700">
-                Short Summary / Excerpt (Tamil - Optional)
-              </label>
-              <textarea
-                rows={3}
-                placeholder="சுருக்கமான விளக்கம்..."
-                value={excerptTa}
-                onChange={(e) => setExcerptTa(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-              />
-            </div>
-          </div>
-
           <div>
             <label className="block text-xs font-bold uppercase text-slate-700">
-              Full Article Content (HTML or Plain Text) *
+              Blog HTML Code *
             </label>
             <textarea
-              rows={10}
+              rows={14}
               required
-              placeholder="Paste your formatted HTML blog body or article paragraphs here..."
+              placeholder="Paste your complete blog HTML code here (title, cover image, and summary will be extracted automatically)..."
               value={htmlContent}
               onChange={(e) => setHtmlContent(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-xs"
@@ -372,7 +289,6 @@ export default function AdminBlogs() {
           </button>
         </form>
 
-        {/* Published Posts List */}
         {posts.length > 0 && (
           <div className="mt-10 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-bold text-slate-900">
