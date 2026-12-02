@@ -56,66 +56,13 @@ const DEFAULT_POSTS = [
   },
 ];
 
-function getImageSignature(url = "") {
-  const clean = url.trim().split("?")[0];
-  const parts = clean.split("/");
-  return parts[parts.length - 1]?.toLowerCase() || "";
-}
-
-function cleanArticleHtml(rawHtml = "", coverImageUrl = "", pageTitle = "") {
+function cleanArticleHtml(rawHtml = "", pageTitle = "") {
   if (!rawHtml) return "";
 
   const doc = new DOMParser().parseFromString(rawHtml, "text/html");
-  const normalizedCover = (coverImageUrl || "").trim();
-  const coverSig = getImageSignature(normalizedCover);
   const normalizedTitle = (pageTitle || "").trim().toLowerCase();
 
-  // 1. Remove images matching the cover image URL or filename
-  doc.body.querySelectorAll("img").forEach((img) => {
-    const src = img.getAttribute("src")?.trim() || "";
-    const parentHref = img.closest("a")?.getAttribute("href")?.trim() || "";
-    const srcSig = getImageSignature(src);
-    const hrefSig = getImageSignature(parentHref);
-
-    const matchesCover =
-      (normalizedCover && (src === normalizedCover || parentHref === normalizedCover)) ||
-      (coverSig && (srcSig === coverSig || hrefSig === coverSig));
-
-    if (matchesCover) {
-      const container = img.closest("div.separator, p, figure, a");
-      if (container && container.textContent.trim() === "") {
-        container.remove();
-      } else {
-        img.remove();
-      }
-    }
-  });
-
-  // 2. Remove repeated top banner/hero cards right at the start of the article body
-  const topBlocks = Array.from(doc.body.children).slice(0, 4);
-  topBlocks.forEach((block) => {
-    const hasImg = Boolean(block.querySelector("img"));
-    const text = (block.textContent || "").toLowerCase();
-    const looksLikeRepeatedHeroBanner =
-      hasImg &&
-      (text.includes("guide") ||
-        text.includes("min read") ||
-        text.includes("general information") ||
-        block.querySelector("div, figure, a") !== null);
-
-    if (looksLikeRepeatedHeroBanner) {
-      block.remove();
-    }
-  });
-
-  // 3. Remove empty separator blocks left behind
-  doc.body.querySelectorAll("div.separator").forEach((sep) => {
-    if (!sep.querySelector("img") && sep.textContent.trim() === "") {
-      sep.remove();
-    }
-  });
-
-  // 4. Remove duplicate title heading inside the article body
+  // Remove duplicate title heading if it matches the top article title
   doc.body.querySelectorAll("h1, h2, h3, strong").forEach((el) => {
     const text = el.textContent?.trim().toLowerCase() || "";
     if (normalizedTitle && text === normalizedTitle) {
@@ -128,7 +75,15 @@ function cleanArticleHtml(rawHtml = "", coverImageUrl = "", pageTitle = "") {
     }
   });
 
-  // 5. Normalize alignment, widths, and horizontal margins
+  // Normalize alignment, image sizing inside your HTML, and horizontal offsets
+  doc.body.querySelectorAll("img").forEach((img) => {
+    img.style.maxWidth = "100%";
+    img.style.height = "auto";
+    img.style.borderRadius = "16px";
+    img.style.display = "block";
+    img.style.margin = "16px auto";
+  });
+
   doc.body.querySelectorAll("h1, h2, h3, h4, p, ul, ol, li, div, figure, blockquote").forEach((el) => {
     if (el.style?.textAlign === "center") {
       el.style.textAlign = "left";
@@ -255,22 +210,12 @@ export default function BlogDetail() {
           </div>
         </div>
 
-        {/* Single Cover Image */}
-        {post.image && (
-          <img
-            src={post.image}
-            alt={displayTitle}
-            className="mb-8 aspect-video max-h-[440px] w-full rounded-3xl object-cover object-center shadow-sm"
-          />
-        )}
-
-        {/* Article Body */}
+        {/* Renders only your HTML code */}
         <div
           className="max-w-none overflow-x-hidden text-left text-base leading-relaxed text-slate-700 [&_h2]:mt-8 [&_h2]:mb-3 [&_h2]:text-left [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-slate-900 [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:text-left [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-slate-900 [&_p]:my-3.5 [&_p]:text-left [&_p]:leading-relaxed [&_ul]:my-4 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_li]:leading-relaxed"
           dangerouslySetInnerHTML={{
             __html: cleanArticleHtml(
               post.htmlContent || `<p>${t(post.excerptEn, post.excerptTa)}</p>`,
-              post.image,
               displayTitle
             ),
           }}
