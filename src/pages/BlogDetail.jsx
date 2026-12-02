@@ -75,16 +75,37 @@ function cleanArticleHtml(rawHtml = "", pageTitle = "") {
     }
   });
 
-  // Normalize alignment, image fit inside your HTML, and horizontal offsets
+  // Normalize image fit inside your HTML (fill panel if inside a card/banner, else clean centered block)
   doc.body.querySelectorAll("img").forEach((img) => {
-    img.style.maxWidth = "100%";
-    img.style.maxHeight = "320px";
-    img.style.width = "auto";
-    img.style.height = "auto";
-    img.style.objectFit = "contain";
-    img.style.borderRadius = "16px";
-    img.style.display = "block";
-    img.style.margin = "16px auto";
+    const parentCard = img.closest("div, figure");
+    const isInsideBanner =
+      parentCard &&
+      parentCard.parentElement &&
+      parentCard.parentElement !== doc.body &&
+      (parentCard.parentElement.style?.display === "flex" ||
+        parentCard.parentElement.style?.display === "grid" ||
+        parentCard.parentElement.textContent?.toLowerCase().includes("guide"));
+
+    if (isInsideBanner) {
+      img.style.width = "100%";
+      img.style.height = "100%";
+      img.style.minHeight = "220px";
+      img.style.maxHeight = "100%";
+      img.style.objectFit = "cover";
+      img.style.objectPosition = "center";
+      img.style.borderRadius = "0px";
+      img.style.display = "block";
+      img.style.margin = "0px";
+    } else {
+      img.style.maxWidth = "100%";
+      img.style.maxHeight = "360px";
+      img.style.width = "auto";
+      img.style.height = "auto";
+      img.style.objectFit = "contain";
+      img.style.borderRadius = "16px";
+      img.style.display = "block";
+      img.style.margin = "16px auto";
+    }
   });
 
   doc.body.querySelectorAll("h1, h2, h3, h4, p, ul, ol, li, div, figure, blockquote").forEach((el) => {
