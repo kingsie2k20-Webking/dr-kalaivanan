@@ -70,7 +70,7 @@ function cleanArticleHtml(rawHtml = "", coverImageUrl = "", pageTitle = "") {
   const coverSig = getImageSignature(normalizedCover);
   const normalizedTitle = (pageTitle || "").trim().toLowerCase();
 
-  // Remove any image matching the cover URL or its file name
+  // 1. Remove images matching the cover image URL or filename
   doc.body.querySelectorAll("img").forEach((img) => {
     const src = img.getAttribute("src")?.trim() || "";
     const parentHref = img.closest("a")?.getAttribute("href")?.trim() || "";
@@ -91,14 +91,31 @@ function cleanArticleHtml(rawHtml = "", coverImageUrl = "", pageTitle = "") {
     }
   });
 
-  // Remove empty separator blocks left behind
+  // 2. Remove repeated top banner/hero cards right at the start of the article body
+  const topBlocks = Array.from(doc.body.children).slice(0, 4);
+  topBlocks.forEach((block) => {
+    const hasImg = Boolean(block.querySelector("img"));
+    const text = (block.textContent || "").toLowerCase();
+    const looksLikeRepeatedHeroBanner =
+      hasImg &&
+      (text.includes("guide") ||
+        text.includes("min read") ||
+        text.includes("general information") ||
+        block.querySelector("div, figure, a") !== null);
+
+    if (looksLikeRepeatedHeroBanner) {
+      block.remove();
+    }
+  });
+
+  // 3. Remove empty separator blocks left behind
   doc.body.querySelectorAll("div.separator").forEach((sep) => {
     if (!sep.querySelector("img") && sep.textContent.trim() === "") {
       sep.remove();
     }
   });
 
-  // Remove duplicate title heading inside the article body
+  // 4. Remove duplicate title heading inside the article body
   doc.body.querySelectorAll("h1, h2, h3, strong").forEach((el) => {
     const text = el.textContent?.trim().toLowerCase() || "";
     if (normalizedTitle && text === normalizedTitle) {
@@ -111,8 +128,8 @@ function cleanArticleHtml(rawHtml = "", coverImageUrl = "", pageTitle = "") {
     }
   });
 
-  // Normalize text alignment and remove horizontal offsets
-  doc.body.querySelectorAll("h1, h2, h3, h4, p, ul, ol, li, div").forEach((el) => {
+  // 5. Normalize alignment, widths, and horizontal margins
+  doc.body.querySelectorAll("h1, h2, h3, h4, p, ul, ol, li, div, figure, blockquote").forEach((el) => {
     if (el.style?.textAlign === "center") {
       el.style.textAlign = "left";
     }
@@ -122,6 +139,8 @@ function cleanArticleHtml(rawHtml = "", coverImageUrl = "", pageTitle = "") {
     if (el.style?.marginRight) {
       el.style.marginRight = "0px";
     }
+    el.style.maxWidth = "100%";
+    el.style.boxSizing = "border-box";
   });
 
   return doc.body.innerHTML;
@@ -247,7 +266,7 @@ export default function BlogDetail() {
 
         {/* Article Body */}
         <div
-          className="max-w-none text-left text-base leading-relaxed text-slate-700 [&_h2]:mt-8 [&_h2]:mb-3 [&_h2]:text-left [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-slate-900 [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:text-left [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-slate-900 [&_p]:my-3.5 [&_p]:text-left [&_p]:leading-relaxed [&_ul]:my-4 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_li]:leading-relaxed"
+          className="max-w-none overflow-x-hidden text-left text-base leading-relaxed text-slate-700 [&_h2]:mt-8 [&_h2]:mb-3 [&_h2]:text-left [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-slate-900 [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:text-left [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-slate-900 [&_p]:my-3.5 [&_p]:text-left [&_p]:leading-relaxed [&_ul]:my-4 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_li]:leading-relaxed"
           dangerouslySetInnerHTML={{
             __html: cleanArticleHtml(
               post.htmlContent || `<p>${t(post.excerptEn, post.excerptTa)}</p>`,
