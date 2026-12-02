@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Calendar, ArrowRight, User, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Calendar, ArrowRight, User } from "lucide-react";
 import { useLanguage } from "../components/LanguageProvider";
 import { supabase } from "../lib/supabaseClient";
 import SEO from "../components/SEO";
@@ -49,68 +50,13 @@ const DEFAULT_POSTS = [
   },
 ];
 
-function formatArticleBodyHtml(rawHtml = "", coverImageUrl = "") {
-  if (!rawHtml) return "";
-
-  const doc = new DOMParser().parseFromString(rawHtml, "text/html");
-  const normalizedCover = (coverImageUrl || "").trim();
-
-  // Remove duplicate cover image blocks so only the single cover image at top is shown
-  doc.body.querySelectorAll("div.separator").forEach((sep) => {
-    const img = sep.querySelector("img");
-    const anchorHref = sep.querySelector("a")?.getAttribute("href")?.trim() || "";
-    const imgSrc = img?.getAttribute("src")?.trim() || "";
-
-    if (
-      img &&
-      (!normalizedCover ||
-        anchorHref === normalizedCover ||
-        imgSrc === normalizedCover ||
-        sep.textContent.trim() === "")
-    ) {
-      sep.remove();
-    }
-  });
-
-  // Remove any standalone image matching the modal cover image
-  if (normalizedCover) {
-    doc.body.querySelectorAll("img").forEach((img) => {
-      const src = img.getAttribute("src")?.trim() || "";
-      const parentHref = img.closest("a")?.getAttribute("href")?.trim() || "";
-      if (src === normalizedCover || parentHref === normalizedCover) {
-        const container = img.closest("div.separator, p, figure");
-        if (container && container.textContent.trim() === "") {
-          container.remove();
-        } else {
-          img.remove();
-        }
-      }
-    });
-  }
-
-  // Normalize text alignment and remove awkward horizontal offsets
-  doc.body.querySelectorAll("h1, h2, h3, h4, p, ul, ol, li, div").forEach((el) => {
-    if (el.style?.textAlign === "center") {
-      el.style.textAlign = "left";
-    }
-    if (el.style?.marginLeft) {
-      el.style.marginLeft = "0px";
-    }
-    if (el.style?.marginRight) {
-      el.style.marginRight = "0px";
-    }
-  });
-
-  return doc.body.innerHTML;
-}
-
 export default function Blogs() {
+  const navigate = useNavigate();
   const { language } = useLanguage();
   const ta = language === "ta";
   const t = (en, tamil) => (ta ? tamil || en : en);
 
   const [blogPosts, setBlogPosts] = useState(DEFAULT_POSTS);
-  const [activePost, setActivePost] = useState(null);
 
   useEffect(() => {
     async function fetchLiveBlogs() {
@@ -170,7 +116,7 @@ export default function Blogs() {
           {blogPosts.map((post) => (
             <article
               key={post.id}
-              onClick={() => setActivePost(post)}
+              onClick={() => navigate(`/blogs/${post.id}`)}
               className="group flex cursor-pointer flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-cyan-200 hover:shadow-xl"
             >
               <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
@@ -217,62 +163,6 @@ export default function Blogs() {
           ))}
         </div>
       </section>
-
-      {activePost && (
-        <div
-          onClick={() => setActivePost(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-6 text-left shadow-2xl sm:p-8"
-          >
-            <button
-              type="button"
-              onClick={() => setActivePost(null)}
-              aria-label="Close article"
-              className="sticky top-0 float-right rounded-full bg-slate-100 p-2 text-slate-700 hover:bg-slate-200"
-            >
-              <X size={18} />
-            </button>
-
-            <span className="inline-block rounded-full bg-cyan-50 px-3 py-1 text-xs font-bold uppercase text-cyan-800">
-              {t(activePost.categoryEn, activePost.categoryTa)}
-            </span>
-
-            <h2 className="mt-3 text-2xl font-extrabold leading-snug text-slate-900 sm:text-3xl">
-              {t(activePost.titleEn, activePost.titleTa)}
-            </h2>
-
-            <div className="mt-2 mb-5 flex flex-wrap items-center gap-4 text-xs text-slate-500">
-              <span>{activePost.date}</span>
-              <span>•</span>
-              <span>Dr. M. Kalaivanan</span>
-            </div>
-
-            {activePost.image && (
-              <img
-                src={activePost.image}
-                alt={activePost.titleEn}
-                className="mb-6 aspect-video max-h-96 w-full rounded-2xl object-cover object-center"
-              />
-            )}
-
-            {activePost.htmlContent ? (
-              <div
-                className="max-w-none text-left text-sm leading-relaxed text-slate-700 sm:text-base [&_h2]:mt-7 [&_h2]:mb-3 [&_h2]:text-left [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-slate-900 [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:text-left [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-slate-900 [&_p]:my-3 [&_p]:text-left [&_p]:leading-relaxed [&_ul]:my-3 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_li]:leading-relaxed"
-                dangerouslySetInnerHTML={{
-                  __html: formatArticleBodyHtml(activePost.htmlContent, activePost.image),
-                }}
-              />
-            ) : (
-              <p className="text-left text-sm leading-relaxed text-slate-700 sm:text-base">
-                {t(activePost.excerptEn, activePost.excerptTa)}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
     </main>
   );
 }
