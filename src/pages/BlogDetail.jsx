@@ -56,46 +56,49 @@ const DEFAULT_POSTS = [
   },
 ];
 
+function getImageSignature(url = "") {
+  const clean = url.trim().split("?")[0];
+  const parts = clean.split("/");
+  return parts[parts.length - 1]?.toLowerCase() || "";
+}
+
 function cleanArticleHtml(rawHtml = "", coverImageUrl = "", pageTitle = "") {
   if (!rawHtml) return "";
 
   const doc = new DOMParser().parseFromString(rawHtml, "text/html");
   const normalizedCover = (coverImageUrl || "").trim();
+  const coverSig = getImageSignature(normalizedCover);
   const normalizedTitle = (pageTitle || "").trim().toLowerCase();
 
-  // Remove duplicate cover image blocks
-  doc.body.querySelectorAll("div.separator").forEach((sep) => {
-    const img = sep.querySelector("img");
-    const anchorHref = sep.querySelector("a")?.getAttribute("href")?.trim() || "";
-    const imgSrc = img?.getAttribute("src")?.trim() || "";
+  // Remove any image matching the cover URL or its file name
+  doc.body.querySelectorAll("img").forEach((img) => {
+    const src = img.getAttribute("src")?.trim() || "";
+    const parentHref = img.closest("a")?.getAttribute("href")?.trim() || "";
+    const srcSig = getImageSignature(src);
+    const hrefSig = getImageSignature(parentHref);
 
-    if (
-      img &&
-      (!normalizedCover ||
-        anchorHref === normalizedCover ||
-        imgSrc === normalizedCover ||
-        sep.textContent.trim() === "")
-    ) {
+    const matchesCover =
+      (normalizedCover && (src === normalizedCover || parentHref === normalizedCover)) ||
+      (coverSig && (srcSig === coverSig || hrefSig === coverSig));
+
+    if (matchesCover) {
+      const container = img.closest("div.separator, p, figure, a");
+      if (container && container.textContent.trim() === "") {
+        container.remove();
+      } else {
+        img.remove();
+      }
+    }
+  });
+
+  // Remove empty separator blocks left behind
+  doc.body.querySelectorAll("div.separator").forEach((sep) => {
+    if (!sep.querySelector("img") && sep.textContent.trim() === "") {
       sep.remove();
     }
   });
 
-  if (normalizedCover) {
-    doc.body.querySelectorAll("img").forEach((img) => {
-      const src = img.getAttribute("src")?.trim() || "";
-      const parentHref = img.closest("a")?.getAttribute("href")?.trim() || "";
-      if (src === normalizedCover || parentHref === normalizedCover) {
-        const container = img.closest("div.separator, p, figure");
-        if (container && container.textContent.trim() === "") {
-          container.remove();
-        } else {
-          img.remove();
-        }
-      }
-    });
-  }
-
-  // Remove duplicate title heading right below the cover image
+  // Remove duplicate title heading inside the article body
   doc.body.querySelectorAll("h1, h2, h3, strong").forEach((el) => {
     const text = el.textContent?.trim().toLowerCase() || "";
     if (normalizedTitle && text === normalizedTitle) {
@@ -108,7 +111,7 @@ function cleanArticleHtml(rawHtml = "", coverImageUrl = "", pageTitle = "") {
     }
   });
 
-  // Normalize alignment and remove horizontal offsets
+  // Normalize text alignment and remove horizontal offsets
   doc.body.querySelectorAll("h1, h2, h3, h4, p, ul, ol, li, div").forEach((el) => {
     if (el.style?.textAlign === "center") {
       el.style.textAlign = "left";
@@ -216,7 +219,6 @@ export default function BlogDetail() {
             {displayCategory}
           </span>
 
-          {/* Single Title at Top */}
           <h1 className="mt-4 text-left text-3xl font-extrabold leading-tight text-slate-900 sm:text-4xl">
             {displayTitle}
           </h1>
@@ -243,7 +245,7 @@ export default function BlogDetail() {
           />
         )}
 
-        {/* Article Body (Duplicate image & duplicate title removed) */}
+        {/* Article Body */}
         <div
           className="max-w-none text-left text-base leading-relaxed text-slate-700 [&_h2]:mt-8 [&_h2]:mb-3 [&_h2]:text-left [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-slate-900 [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:text-left [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-slate-900 [&_p]:my-3.5 [&_p]:text-left [&_p]:leading-relaxed [&_ul]:my-4 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_li]:leading-relaxed"
           dangerouslySetInnerHTML={{
