@@ -49,6 +49,7 @@ export default function AdminBlogs() {
 
   const [editingId, setEditingId] = useState(null);
   const [categoryEn, setCategoryEn] = useState("Knee Care");
+  const [shortSummary, setShortSummary] = useState("");
   const [htmlContent, setHtmlContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState({ type: "", message: "" });
@@ -74,7 +75,7 @@ export default function AdminBlogs() {
   async function loadPosts() {
     const { data } = await supabase
       .from("blogs")
-      .select("id, title_en, category_en, published_date, image_url, html_content")
+      .select("id, title_en, category_en, excerpt_en, published_date, image_url, html_content")
       .order("created_at", { ascending: false });
     if (data) setPosts(data);
   }
@@ -94,6 +95,7 @@ export default function AdminBlogs() {
   function startEditing(post) {
     setEditingId(post.id);
     setCategoryEn(post.category_en || "Knee Care");
+    setShortSummary(post.excerpt_en || "");
     setHtmlContent(post.html_content || "");
     setStatus({ type: "", message: "" });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -102,6 +104,7 @@ export default function AdminBlogs() {
   function cancelEditing() {
     setEditingId(null);
     setCategoryEn("Knee Care");
+    setShortSummary("");
     setHtmlContent("");
     setStatus({ type: "", message: "" });
   }
@@ -115,6 +118,7 @@ export default function AdminBlogs() {
       const cleanedHtml = htmlContent.trim();
       const { title, imageUrl, excerpt } = extractMetadataFromHtml(cleanedHtml);
       const cleanCategory = categoryEn.trim() || "Orthopaedics";
+      const cleanSummary = shortSummary.trim() || excerpt;
 
       if (editingId) {
         const { error: updateError } = await supabase
@@ -122,7 +126,7 @@ export default function AdminBlogs() {
           .update({
             title_en: title,
             category_en: cleanCategory,
-            excerpt_en: excerpt,
+            excerpt_en: cleanSummary,
             html_content: cleanedHtml,
             image_url: imageUrl,
           })
@@ -131,8 +135,7 @@ export default function AdminBlogs() {
         if (updateError) throw updateError;
 
         setStatus({ type: "success", message: `Updated "${title}" live on /blogs!` });
-        setEditingId(null);
-        setHtmlContent("");
+        cancelEditing();
       } else {
         const publishedDate = new Date().toLocaleDateString("en-US", {
           month: "long",
@@ -146,7 +149,7 @@ export default function AdminBlogs() {
             title_ta: null,
             category_en: cleanCategory,
             category_ta: null,
-            excerpt_en: excerpt,
+            excerpt_en: cleanSummary,
             excerpt_ta: null,
             html_content: cleanedHtml,
             image_url: imageUrl,
@@ -158,6 +161,7 @@ export default function AdminBlogs() {
         if (insertError) throw insertError;
 
         setStatus({ type: "success", message: `Published "${title}" live to /blogs!` });
+        setShortSummary("");
         setHtmlContent("");
       }
 
@@ -308,6 +312,19 @@ export default function AdminBlogs() {
               type="text"
               value={categoryEn}
               onChange={(e) => setCategoryEn(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase text-slate-700">
+              Short Summary
+            </label>
+            <textarea
+              rows={3}
+              placeholder="Write a brief card summary (optional — auto-extracted from HTML if left blank)..."
+              value={shortSummary}
+              onChange={(e) => setShortSummary(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
             />
           </div>
