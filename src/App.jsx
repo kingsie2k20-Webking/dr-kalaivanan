@@ -12,6 +12,7 @@ import Contact from "./pages/Contact";
 import Facilities from "./components/Facilities";
 import Testimonials from "./pages/Testimonials";
 import Blogs from "./pages/Blogs";
+import BlogDetail from "./pages/BlogDetail";
 
 import AdminLogin from "./admin/AdminLogin";
 import Dashboard from "./admin/Dashboard";
@@ -80,6 +81,15 @@ function App() {
             element={
               <Layout>
                 <Blogs />
+              </Layout>
+            }
+          />
+
+          <Route
+            path="/blogs/:id"
+            element={
+              <Layout>
+                <BlogDetail />
               </Layout>
             }
           />
