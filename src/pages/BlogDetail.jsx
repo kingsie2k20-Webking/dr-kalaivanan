@@ -75,10 +75,13 @@ function cleanArticleHtml(rawHtml = "", pageTitle = "") {
     }
   });
 
-  // Normalize alignment, image sizing inside your HTML, and horizontal offsets
+  // Normalize alignment, image fit inside your HTML, and horizontal offsets
   doc.body.querySelectorAll("img").forEach((img) => {
     img.style.maxWidth = "100%";
+    img.style.maxHeight = "320px";
+    img.style.width = "auto";
     img.style.height = "auto";
+    img.style.objectFit = "contain";
     img.style.borderRadius = "16px";
     img.style.display = "block";
     img.style.margin = "16px auto";
