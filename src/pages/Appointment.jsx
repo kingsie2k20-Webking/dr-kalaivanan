@@ -6,7 +6,6 @@ import {
 } from "lucide-react";
 import { useLanguage } from "../components/LanguageProvider";
 import SEO from "../components/SEO";
-import { supabase } from "../lib/supabaseClient";
 
 export default function Appointment() {
   const { language } = useLanguage();
@@ -107,49 +106,50 @@ export default function Appointment() {
     try {
       const cleanPhone = form.phone.trim().replace(/\D/g, "");
 
-      // 1. Save directly to Supabase
-      const { error } = await supabase
-        .from("appointments")
-        .insert([
-          {
-            patient_name: form.patient_name.trim(),
-            phone: cleanPhone,
-            email: form.email ? form.email.trim().toLowerCase() : null,
-            reason_for_visit: form.treatment.trim(),
-            appointment_date: form.preferred_date,
-            appointment_time: form.preferred_time.trim(),
-            message: form.message ? form.message.trim() : null,
-          },
-        ]);
+      if (cleanPhone.length !== 10) {
+        setFieldErrors({
+          phone: t(
+            "Please enter a valid 10-digit mobile number.",
+            "சரியான 10 இலக்க கைபேசி எண்ணை உள்ளிடவும்."
+          ),
+        });
+        return;
+      }
 
-      if (error) throw error;
+      const response = await fetch("/api/appointments", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          patient_name: form.patient_name.trim(),
+          phone: cleanPhone,
+          email: form.email ? form.email.trim().toLowerCase() : "",
+          treatment: form.treatment.trim(),
+          preferred_date: form.preferred_date,
+          preferred_time: form.preferred_time.trim(),
+          message: form.message ? form.message.trim() : "",
+        }),
+      });
 
-      // 2. Send Telegram Notification directly from the browser
-      try {
-        const botToken = import.meta.env.VITE_TELEGRAM_BOT_TOKEN;
-        const chatId = import.meta.env.VITE_TELEGRAM_CHAT_ID;
+      const result = await response.json().catch(() => ({}));
 
-        if (botToken && chatId) {
-          const telegramText = `🔔 *New Appointment Alert*\n\n` +
-            `📅 *Date:* ${form.preferred_date}\n` +
-            `⏰ *Time:* ${form.preferred_time}\n` +
-            `👤 *Patient Name:* ${form.patient_name.trim()}\n` +
-            `📞 *Phone:* ${cleanPhone}\n` +
-            `🩺 *Reason for Visit:* ${form.treatment}\n` +
-            `📝 *Notes:* ${form.message ? form.message.trim() : "None"}`;
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || "Unable to submit your appointment request."
+        );
+      }
 
-          await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              chat_id: chatId,
-              text: telegramText,
-              parse_mode: "Markdown",
-            }),
-          });
-        }
-      } catch (telegramErr) {
-        console.error("Telegram notification warning:", telegramErr.message);
+      if (result.telegramStatus === "sent") {
+        console.info("Appointment saved and Telegram notification sent.");
+      } else if (result.telegramStatus === "failed") {
+        console.warn(
+          "Appointment saved, but Telegram notification failed. Check Vercel Function Logs."
+        );
+      } else {
+        console.warn(
+          "Appointment saved, but Telegram notification is not configured."
+        );
       }
 
       setSuccess(
@@ -169,7 +169,7 @@ export default function Appointment() {
         message: "",
       });
     } catch (err) {
-      console.error("Appointment submission failed:", err.message);
+      console.error("Appointment submission failed:", err);
       setFieldErrors({
         form: t(
           "We could not submit your request. Please check your connection or contact the clinic directly.",
