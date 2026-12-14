@@ -5,51 +5,6 @@ import { useLanguage } from "../components/LanguageProvider";
 import { supabase } from "../lib/supabaseClient";
 import SEO from "../components/SEO";
 
-const DEFAULT_POSTS = [
-  {
-    id: "default-1",
-    titleEn: "Understanding Robotic Knee Arthroplasty: Is It Right for You?",
-    titleTa: "ரோபோடிக் முழங்கால் மாற்று அறுவை சிகிச்சை: இது உங்களுக்கு உகந்ததா?",
-    excerptEn:
-      "Discover how computer-assisted robotic surgery brings sub-millimeter precision, faster recovery, and better implant longevity for knee arthritis patients.",
-    excerptTa:
-      "கணிப்பொறி ரோபோடிக் தொழில்நுட்பம் முழங்கால் மூட்டு மாற்று அறுவை சிகிச்சையில் எத்தகைய துல்லியத்தையும் விரைவான குணத்தையும் தருகிறது என்பதை அறியுங்கள்.",
-    date: "October 24, 2026",
-    categoryEn: "Joint Replacement",
-    categoryTa: "மூட்டு மாற்று சிகிச்சை",
-    image:
-      "https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&q=80&w=600",
-  },
-  {
-    id: "default-2",
-    titleEn: "Managing Avascular Necrosis (AVN) of the Hip in Early Stages",
-    titleTa: "இடுப்பு மூட்டு ரத்த ஓட்ட தடை (AVN) ஆரம்ப கட்ட சிகிச்சை முறைகள்",
-    excerptEn:
-      "An overview of modern hip preservation techniques, core decompression, and advanced rehabilitation protocols for AVN.",
-    excerptTa:
-      "AVN பாதிப்புக்கான நவீன இடுப்பு மூட்டு பாதுகாப்பு முறைகள் மற்றும் மறுவாழ்வு வழிமுறைகள் பற்றிய ஒரு கண்ணோட்டம்.",
-    date: "October 15, 2026",
-    categoryEn: "Hip Care",
-    categoryTa: "இடுப்பு மூட்டு பராமரிப்பு",
-    image:
-      "https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&q=80&w=600",
-  },
-  {
-    id: "default-3",
-    titleEn: "Post-Fracture Rehabilitation: Tips for a Safe and Swift Recovery",
-    titleTa: "எலும்பு முறிவுக்குப் பிந்திய மறுவாழ்வு: பாதுகாப்பான மற்றும் விரைவான மீட்சிக்கான வழிகள்",
-    excerptEn:
-      "Essential physiotherapy regimens, calcium-rich nutrition, and expert care guidelines following high-velocity trauma surgery.",
-    excerptTa:
-      "எலும்பு முறிவு அறுவை சிகிச்சைக்குப் பிறகு பின்பற்ற வேண்டிய அவசியமான உடற்பயிற்சிகள் மற்றும் ஊட்டச்சத்து முறைகள்.",
-    date: "September 28, 2026",
-    categoryEn: "Trauma Care",
-    categoryTa: "விபத்து மற்றும் எலும்பு முறிவு",
-    image:
-      "https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&q=80&w=600",
-  },
-];
-
 export default function Blogs() {
   const navigate = useNavigate();
   const { language } = useLanguage();
