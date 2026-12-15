@@ -1,3 +1,15 @@
+
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/daily-summary",
+      "schedule": "30 11 * * *"
+    }
+  ]
 }
