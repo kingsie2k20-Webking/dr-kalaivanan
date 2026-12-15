@@ -1,5 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { Pencil, Trash2, LogOut, CheckCircle2, AlertCircle, X } from "lucide-react";
+import {
+  Pencil,
+  Trash2,
+  LogOut,
+  CheckCircle2,
+  AlertCircle,
+  X,
+  FileText,
+  Eye,
+} from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import SEO from "../components/SEO";
 
@@ -11,6 +20,7 @@ function extractMetadataFromHtml(html) {
     const txt = el.textContent?.trim() || "";
     return txt.length > 0 && !txt.toLowerCase().startsWith("in short:");
   });
+
   const title =
     articleHeading?.textContent?.trim() ||
     headings[0]?.textContent?.trim() ||
@@ -18,7 +28,8 @@ function extractMetadataFromHtml(html) {
 
   const imgEl = doc.querySelector("img");
   const parentLink = imgEl?.closest("a");
-  const rawImage = parentLink?.getAttribute("href") || imgEl?.getAttribute("src") || "";
+  const rawImage =
+    parentLink?.getAttribute("href") || imgEl?.getAttribute("src") || "";
   const imageUrl = rawImage.trim() || null;
 
   const paragraphs = Array.from(doc.querySelectorAll("p"));
@@ -30,6 +41,7 @@ function extractMetadataFromHtml(html) {
       !text.toLowerCase().includes("general information")
     );
   });
+
   const fallbackText = doc.body.textContent?.replace(/\s+/g, " ").trim() || "";
   const excerptSource =
     bodyPara?.textContent?.replace(/\s+/g, " ").trim() || fallbackText;
@@ -55,9 +67,14 @@ export default function AdminBlogs() {
   const [status, setStatus] = useState({ type: "", message: "" });
 
   const [posts, setPosts] = useState([]);
+  const [activeFilter, setActiveFilter] = useState("all");
+  const [updatingPostId, setUpdatingPostId] = useState(null);
 
   useEffect(() => {
+    let mounted = true;
+
     supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!mounted) return;
       setSession(session);
       if (session) loadPosts();
     });
@@ -67,23 +84,43 @@ export default function AdminBlogs() {
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       if (session) loadPosts();
+      else setPosts([]);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   async function loadPosts() {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("blogs")
-      .select("id, title_en, category_en, excerpt_en, published_date, image_url, html_content")
+      .select(
+        "id, title_en, category_en, excerpt_en, published_date, image_url, html_content, published, created_at"
+      )
       .order("created_at", { ascending: false });
-    if (data) setPosts(data);
+
+    if (error) {
+      setStatus({
+        type: "error",
+        message: `Unable to load blogs: ${error.message}`,
+      });
+      return;
+    }
+
+    setPosts(data || []);
   }
 
   async function handleLogin(e) {
     e.preventDefault();
     setAuthError("");
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
     if (error) setAuthError(error.message);
   }
 
@@ -109,14 +146,19 @@ export default function AdminBlogs() {
     setStatus({ type: "", message: "" });
   }
 
-  async function handleSave(e) {
-    e.preventDefault();
+  async function handleSave(shouldPublish) {
     setSubmitting(true);
     setStatus({ type: "", message: "" });
 
     try {
       const cleanedHtml = htmlContent.trim();
-      const { title, imageUrl, excerpt } = extractMetadataFromHtml(cleanedHtml);
+
+      if (!cleanedHtml) {
+        throw new Error("Please enter the blog HTML content before saving.");
+      }
+
+      const { title, imageUrl, excerpt } =
+        extractMetadataFromHtml(cleanedHtml);
       const cleanCategory = categoryEn.trim() || "Orthopaedics";
       const cleanSummary = shortSummary.trim() || excerpt;
 
@@ -129,13 +171,19 @@ export default function AdminBlogs() {
             excerpt_en: cleanSummary,
             html_content: cleanedHtml,
             image_url: imageUrl,
+            published: shouldPublish,
           })
           .eq("id", editingId);
 
         if (updateError) throw updateError;
 
-        setStatus({ type: "success", message: `Updated "${title}" live on /blogs!` });
         cancelEditing();
+        setStatus({
+          type: "success",
+          message: shouldPublish
+            ? `Updated "${title}" and published it on /blogs.`
+            : `Saved "${title}" as a draft. It is not visible on the public blog page.`,
+        });
       } else {
         const publishedDate = new Date().toLocaleDateString("en-US", {
           month: "long",
@@ -154,33 +202,100 @@ export default function AdminBlogs() {
             html_content: cleanedHtml,
             image_url: imageUrl,
             published_date: publishedDate,
-            published: true,
+            published: shouldPublish,
           },
         ]);
 
         if (insertError) throw insertError;
 
-        setStatus({ type: "success", message: `Published "${title}" live to /blogs!` });
+        setStatus({
+          type: "success",
+          message: shouldPublish
+            ? `Published "${title}" live to /blogs!`
+            : `Saved "${title}" as a draft. It is not visible on the public blog page.`,
+        });
+
+        setCategoryEn("Knee Care");
         setShortSummary("");
         setHtmlContent("");
       }
 
-      loadPosts();
+      await loadPosts();
     } catch (err) {
-      setStatus({ type: "error", message: err.message || "Failed to save blog." });
+      setStatus({
+        type: "error",
+        message: err.message || "Failed to save blog.",
+      });
     } finally {
       setSubmitting(false);
     }
   }
 
+  async function handleChangePublishStatus(post, shouldPublish) {
+    const action = shouldPublish ? "publish" : "move to drafts";
+
+    if (
+      !window.confirm(
+        shouldPublish
+          ? `Publish "${post.title_en}" on the public blog page?`
+          : `Move "${post.title_en}" back to drafts? It will no longer appear publicly.`
+      )
+    ) {
+      return;
+    }
+
+    setUpdatingPostId(post.id);
+    setStatus({ type: "", message: "" });
+
+    const { error } = await supabase
+      .from("blogs")
+      .update({ published: shouldPublish })
+      .eq("id", post.id);
+
+    if (error) {
+      setStatus({
+        type: "error",
+        message: `Unable to ${action}: ${error.message}`,
+      });
+    } else {
+      setStatus({
+        type: "success",
+        message: shouldPublish
+          ? `"${post.title_en}" is now published.`
+          : `"${post.title_en}" has been moved to drafts.`,
+      });
+      await loadPosts();
+    }
+
+    setUpdatingPostId(null);
+  }
+
   async function handleDelete(id) {
     if (!window.confirm("Delete this blog post permanently?")) return;
+
     const { error } = await supabase.from("blogs").delete().eq("id", id);
-    if (!error) {
-      if (editingId === id) cancelEditing();
-      loadPosts();
+
+    if (error) {
+      setStatus({
+        type: "error",
+        message: `Unable to delete blog: ${error.message}`,
+      });
+      return;
     }
+
+    if (editingId === id) cancelEditing();
+    setStatus({ type: "success", message: "Blog deleted successfully." });
+    await loadPosts();
   }
+
+  const filteredPosts = posts.filter((post) => {
+    if (activeFilter === "published") return post.published === true;
+    if (activeFilter === "drafts") return post.published !== true;
+    return true;
+  });
+
+  const publishedCount = posts.filter((post) => post.published === true).length;
+  const draftCount = posts.length - publishedCount;
 
   if (!session) {
     return (
@@ -194,7 +309,7 @@ export default function AdminBlogs() {
             Clinic Admin Portal
           </span>
           <h1 className="mt-3 text-2xl font-extrabold text-slate-900">
-            Sign in to Publish Blogs
+            Sign in to Manage Blogs
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             Use your Supabase admin email and password.
@@ -253,7 +368,7 @@ export default function AdminBlogs() {
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">
-              Weekly Blog Publisher
+              Blog Management
             </h1>
             <p className="text-sm text-slate-600">
               Signed in as {session.user.email}
@@ -270,7 +385,7 @@ export default function AdminBlogs() {
         </div>
 
         <form
-          onSubmit={handleSave}
+          onSubmit={(e) => e.preventDefault()}
           className="space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
         >
           {editingId && (
@@ -343,53 +458,145 @@ export default function AdminBlogs() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="submit"
-              disabled={submitting}
-              className="rounded-xl bg-cyan-700 px-6 py-3 text-sm font-bold text-white transition hover:bg-cyan-800 disabled:opacity-50"
-            >
-              {submitting
-                ? editingId
-                  ? "Updating..."
-                  : "Publishing..."
-                : editingId
-                ? "Update Blog Post"
-                : "Publish Blog Now"}
-            </button>
-
-            {editingId && (
+          <div className="space-y-2">
+            <p className="text-xs font-bold uppercase text-slate-700">
+              Save or publish
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={cancelEditing}
-                className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50"
+                onClick={() => handleSave(false)}
+                disabled={submitting}
+                className="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-5 py-3 text-sm font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50"
               >
-                Cancel
+                <FileText size={16} />
+                {submitting ? "Saving..." : "Save as Draft"}
               </button>
-            )}
+
+              <button
+                type="button"
+                onClick={() => handleSave(true)}
+                disabled={submitting}
+                className="inline-flex items-center gap-2 rounded-xl bg-cyan-700 px-6 py-3 text-sm font-bold text-white transition hover:bg-cyan-800 disabled:opacity-50"
+              >
+                <Eye size={16} />
+                {submitting
+                  ? "Saving..."
+                  : editingId
+                  ? "Update & Publish"
+                  : "Publish Blog"}
+              </button>
+
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={cancelEditing}
+                  className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-slate-500">
+              Drafts are saved in the database but should not be displayed on
+              the public blog page until published.
+            </p>
           </div>
         </form>
 
-        {posts.length > 0 && (
-          <div className="mt-10 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="mt-10 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-slate-900">
-              Published Database Blogs ({posts.length})
+              Manage Blog Posts ({posts.length})
             </h2>
+            <div className="flex flex-wrap gap-2 text-xs font-bold">
+              <span className="rounded-full bg-slate-100 px-3 py-1.5 text-slate-700">
+                All: {posts.length}
+              </span>
+              <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-800">
+                Published: {publishedCount}
+              </span>
+              <span className="rounded-full bg-amber-50 px-3 py-1.5 text-amber-900">
+                Drafts: {draftCount}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            {[
+              { id: "all", label: "All Blogs" },
+              { id: "published", label: "Published" },
+              { id: "drafts", label: "Drafts" },
+            ].map((filter) => (
+              <button
+                key={filter.id}
+                type="button"
+                onClick={() => setActiveFilter(filter.id)}
+                className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+                  activeFilter === filter.id
+                    ? "bg-cyan-700 text-white"
+                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {filter.label}
+              </button>
+            ))}
+          </div>
+
+          {filteredPosts.length > 0 ? (
             <div className="mt-4 divide-y divide-slate-100">
-              {posts.map((post) => (
+              {filteredPosts.map((post) => (
                 <div
                   key={post.id}
-                  className="flex items-center justify-between gap-4 py-3"
+                  className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
                 >
-                  <div>
-                    <p className="text-sm font-bold text-slate-900">
-                      {post.title_en}
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-bold text-slate-900">
+                      {post.title_en || "Untitled blog"}
                     </p>
-                    <p className="text-xs text-slate-500">
-                      {post.category_en} • {post.published_date}
+                    <p className="mt-1 text-xs text-slate-500">
+                      {post.category_en || "Uncategorized"} •{" "}
+                      {post.published_date || "Date not set"}
                     </p>
+                    <span
+                      className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${
+                        post.published === true
+                          ? "bg-emerald-50 text-emerald-800"
+                          : "bg-amber-50 text-amber-900"
+                      }`}
+                    >
+                      {post.published === true ? "Published" : "Draft"}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-1">
+
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleChangePublishStatus(
+                          post,
+                          post.published !== true
+                        )
+                      }
+                      disabled={updatingPostId === post.id}
+                      className={`rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50 ${
+                        post.published === true
+                          ? "text-amber-800 hover:bg-amber-50"
+                          : "text-emerald-800 hover:bg-emerald-50"
+                      }`}
+                      title={
+                        post.published === true
+                          ? "Move to drafts"
+                          : "Publish blog"
+                      }
+                    >
+                      {updatingPostId === post.id
+                        ? "Updating..."
+                        : post.published === true
+                        ? "Unpublish"
+                        : "Publish"}
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => startEditing(post)}
@@ -398,6 +605,7 @@ export default function AdminBlogs() {
                     >
                       <Pencil size={16} />
                     </button>
+
                     <button
                       type="button"
                       onClick={() => handleDelete(post.id)}
@@ -410,8 +618,16 @@ export default function AdminBlogs() {
                 </div>
               ))}
             </div>
-          </div>
-        )}
+          ) : (
+            <p className="mt-6 rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">
+              {activeFilter === "drafts"
+                ? "No draft blogs yet."
+                : activeFilter === "published"
+                ? "No published blogs yet."
+                : "No blogs have been added yet."}
+            </p>
+          )}
+        </div>
       </div>
     </main>
   );
