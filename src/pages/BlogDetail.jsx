@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { Calendar, User, ArrowLeft } from "lucide-react";
+import { Calendar, ArrowLeft } from "lucide-react";
 import { useLanguage } from "../components/LanguageProvider";
 import { supabase } from "../lib/supabaseClient";
 import SEO from "../components/SEO";
@@ -225,11 +225,6 @@ export default function BlogDetail() {
             <span className="flex items-center gap-1.5">
               <Calendar size={14} className="text-cyan-700" />
               {post.date}
-            </span>
-            <span>•</span>
-            <span className="flex items-center gap-1.5">
-              <User size={14} className="text-cyan-700" />
-              Dr. M. Kalaivanan
             </span>
           </div>
         </div>
