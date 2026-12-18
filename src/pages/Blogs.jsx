@@ -1,7 +1,6 @@
-
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Calendar, ArrowRight, User } from "lucide-react";
+import { Calendar, ArrowRight } from "lucide-react";
 import { useLanguage } from "../components/LanguageProvider";
 import { supabase } from "../lib/supabaseClient";
 import SEO from "../components/SEO";
@@ -146,11 +145,6 @@ export default function Blogs() {
                               }
                             )
                           : ""}
-                      </span>
-
-                      <span className="flex items-center gap-1">
-                        <User size={13} className="text-cyan-700" />
-                        Dr. M. Kalaivanan
                       </span>
                     </div>
 
