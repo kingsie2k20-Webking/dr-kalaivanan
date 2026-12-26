@@ -1,33 +1,54 @@
-import { useState } from "react";
-import {
-  HeartPulse,
-  Lock,
-  Mail,
-  Eye,
-  EyeOff,
-} from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { HeartPulse, Lock, Mail, Eye, EyeOff } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { supabase } from "../lib/supabaseClient";
 
 function AdminLogin() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = location.state?.from || "/admin";
 
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleLogin = (e) => {
+  useEffect(() => {
+    let active = true;
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (active && data.session) {
+        navigate(redirectTo, { replace: true });
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [navigate, redirectTo]);
+
+  const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
+    setSubmitting(true);
 
-    // Demo login credentials
-    if (
-      email === "admin@hospitalcare.com" &&
-      password === "admin123"
-    ) {
-      navigate("/admin");
-    } else {
-      setError("Invalid email or password. Please try again.");
+    try {
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      if (signInError) {
+        setError(signInError.message || "Invalid email or password. Please try again.");
+        return;
+      }
+
+      navigate(redirectTo, { replace: true });
+    } catch {
+      setError("Unable to sign in right now. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -57,7 +78,6 @@ function AdminLogin() {
       {/* Login */}
       <main className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-5 py-12">
         <div className="w-full max-w-md">
-
           {/* Heading */}
           <div className="mb-8 text-center">
             <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-600">
@@ -69,14 +89,13 @@ function AdminLogin() {
             </h1>
 
             <p className="mt-2 text-sm text-slate-500">
-              Sign in to manage your hospital website
+              Sign in with your Supabase admin account
             </p>
           </div>
 
           {/* Login Card */}
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
             <form onSubmit={handleLogin} className="space-y-5">
-
               {/* Email */}
               <div>
                 <label
@@ -95,9 +114,10 @@ function AdminLogin() {
                   <input
                     id="email"
                     type="email"
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin@hospitalcare.com"
+                    placeholder="adminkalaivanan@gmail.com"
                     required
                     className="w-full rounded-lg border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100"
                   />
@@ -122,6 +142,7 @@ function AdminLogin() {
                   <input
                     id="password"
                     type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
@@ -131,21 +152,11 @@ function AdminLogin() {
 
                   <button
                     type="button"
-                    onClick={() =>
-                      setShowPassword(!showPassword)
-                    }
+                    onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-700"
-                    aria-label={
-                      showPassword
-                        ? "Hide password"
-                        : "Show password"
-                    }
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                   >
-                    {showPassword ? (
-                      <EyeOff size={18} />
-                    ) : (
-                      <Eye size={18} />
-                    )}
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
               </div>
@@ -160,30 +171,12 @@ function AdminLogin() {
               {/* Login Button */}
               <button
                 type="submit"
-                className="w-full rounded-lg bg-cyan-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-cyan-700 focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                disabled={submitting}
+                className="w-full rounded-lg bg-cyan-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-cyan-700 focus:outline-none focus:ring-2 focus:ring-cyan-200 disabled:opacity-60"
               >
-                Sign In
+                {submitting ? "Signing In..." : "Sign In"}
               </button>
             </form>
-
-            {/* Demo Credentials */}
-            <div className="mt-6 rounded-lg bg-slate-50 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Demo Login
-              </p>
-
-              <div className="mt-2 space-y-1 text-sm text-slate-600">
-                <p>
-                  <span className="font-medium">Email:</span>{" "}
-                  admin@hospitalcare.com
-                </p>
-
-                <p>
-                  <span className="font-medium">Password:</span>{" "}
-                  admin123
-                </p>
-              </div>
-            </div>
           </div>
 
           {/* Back to Website */}
@@ -195,10 +188,6 @@ function AdminLogin() {
               ← Back to Hospital Website
             </Link>
           </div>
-
-          <p className="mt-5 text-center text-xs text-slate-400">
-            Demo admin portal • Authentication will be secured in a later phase
-          </p>
         </div>
       </main>
     </div>
