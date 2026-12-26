@@ -24,7 +24,7 @@ export default function AdminAppointments() {
 
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState("today"); // "today" | "upcoming" | "all" | "custom"
+  const [viewMode, setViewMode] = useState("today");
   const [selectedDate, setSelectedDate] = useState(todayIso);
   const [searchTerm, setSearchTerm] = useState("");
   const [deletingId, setDeletingId] = useState(null);
@@ -109,15 +109,18 @@ export default function AdminAppointments() {
   }, [appointments, viewMode, selectedDate, todayIso, searchTerm]);
 
   return (
-    <section className="space-y-6">
+    <section className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <SEO title="Today's Appointments - Admin Portal" path="/admin/appointments" />
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">
+          <p className="text-xs font-semibold uppercase tracking-wider text-cyan-700">
+            Dr. M. Kalaivanan • Clinic Portal
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
             Appointments Schedule
           </h1>
-          <p className="text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-500">
             View today's bookings, check upcoming visits, or look up any date.
           </p>
         </div>
@@ -125,76 +128,84 @@ export default function AdminAppointments() {
         <button
           type="button"
           onClick={loadAppointments}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+          className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
         >
-          <RefreshCw size={14} />
+          <RefreshCw size={15} />
           Refresh
         </button>
       </div>
 
       {/* Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-cyan-200 bg-cyan-50/60 p-5">
-          <p className="text-xs font-bold uppercase text-cyan-800">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
             Today's Appointments
           </p>
-          <p className="mt-2 text-2xl font-extrabold text-cyan-950">{counts.today}</p>
+          <p className="mt-2 text-3xl font-bold tabular-nums text-cyan-700">
+            {counts.today}
+          </p>
         </div>
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
-          <p className="text-xs font-bold uppercase text-emerald-800">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
             Upcoming (Incl. Today)
           </p>
-          <p className="mt-2 text-2xl font-extrabold text-emerald-950">
+          <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900">
             {counts.upcoming}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <p className="text-xs font-bold uppercase text-slate-500">Total Records</p>
-          <p className="mt-2 text-2xl font-extrabold text-slate-900">{counts.total}</p>
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Total Records
+          </p>
+          <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900">
+            {counts.total}
+          </p>
         </div>
       </div>
 
       {feedback && (
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-800">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-800">
           {feedback}
         </div>
       )}
 
-      {/* Search & Date Controls */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 lg:flex-row lg:items-center lg:justify-between">
+      {/* Search & Date Toolbar */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:flex-row lg:items-center lg:justify-between">
         <div className="relative flex-1">
           <Search
             size={16}
-            className="absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"
+            className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"
           />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search name, email, phone, reason, or message..."
-            className="w-full rounded-xl border border-slate-300 py-2 pr-3 pl-9 text-sm focus:border-cyan-700 focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-700 focus:ring-2 focus:ring-cyan-700/15 focus:outline-none"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {[
-            { id: "today", label: "Today" },
-            { id: "upcoming", label: "Upcoming" },
-            { id: "all", label: "All" },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setViewMode(tab.id)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                viewMode === tab.id
-                  ? "bg-cyan-700 text-white"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1">
+            {[
+              { id: "today", label: "Today" },
+              { id: "upcoming", label: "Upcoming" },
+              { id: "all", label: "All" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setViewMode(tab.id)}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                  viewMode === tab.id
+                    ? "bg-cyan-700 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
 
           <input
             type="date"
@@ -203,30 +214,35 @@ export default function AdminAppointments() {
               setSelectedDate(e.target.value);
               setViewMode("custom");
             }}
-            className={`rounded-xl border px-3 py-1.5 text-xs font-semibold focus:border-cyan-700 focus:outline-none ${
+            aria-label="Filter by specific date"
+            className={`rounded-lg border px-3 py-2 text-xs font-semibold focus:border-cyan-700 focus:outline-none ${
               viewMode === "custom"
                 ? "border-cyan-700 bg-cyan-50 text-cyan-900"
                 : "border-slate-300 bg-white text-slate-700"
             }`}
-            aria-label="Filter by specific date"
           />
         </div>
       </div>
 
       {/* Appointments Table */}
-      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
         {loading ? (
-          <div className="p-10 text-center text-sm text-slate-500">
+          <div className="px-6 py-14 text-center text-sm text-slate-500">
             Loading appointments...
           </div>
         ) : filtered.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500">
-            No appointments found for this date or search.
+          <div className="px-6 py-14 text-center">
+            <p className="text-sm font-semibold text-slate-700">
+              No appointments found for this date or search.
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Try switching to Upcoming or All, or select another date.
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase text-slate-600">
+              <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-5 py-3.5">Patient & Contact</th>
                   <th className="px-5 py-3.5">Date & Time</th>
@@ -236,9 +252,9 @@ export default function AdminAppointments() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filtered.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50/70">
+                  <tr key={row.id} className="transition hover:bg-slate-50/70">
                     <td className="px-5 py-4 align-top">
-                      <p className="font-bold text-slate-900">
+                      <p className="font-semibold text-slate-900">
                         {row.patient_name || "Patient"}
                       </p>
                       {row.phone && (
@@ -255,7 +271,7 @@ export default function AdminAppointments() {
                       )}
                     </td>
                     <td className="px-5 py-4 align-top text-xs text-slate-700">
-                      <div className="flex items-center gap-1.5 font-semibold">
+                      <div className="flex items-center gap-1.5 font-semibold text-slate-900">
                         <Calendar size={13} className="text-cyan-700" />
                         {row.appointment_date || "—"}
                       </div>
@@ -271,7 +287,9 @@ export default function AdminAppointments() {
                         {row.reason_for_visit || "General consultation"}
                       </p>
                       {row.message && (
-                        <p className="mt-1 max-w-md text-slate-600">{row.message}</p>
+                        <p className="mt-1 max-w-md leading-relaxed text-slate-600">
+                          {row.message}
+                        </p>
                       )}
                     </td>
                     <td className="px-5 py-4 text-right align-top">
@@ -279,7 +297,7 @@ export default function AdminAppointments() {
                         type="button"
                         disabled={deletingId === row.id}
                         onClick={() => deleteAppointment(row.id)}
-                        className="rounded-lg p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        className="inline-flex items-center justify-center rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                         title="Delete appointment"
                       >
                         <Trash2 size={16} />
