@@ -2,7 +2,8 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Layout from "./components/Layout";
 import AdminLayout from "./admin/AdminLayout";
-import ScrollToTop from "./components/ScrollToTop"; // <-- 1. Import it here
+import ProtectedAdminRoute from "./admin/ProtectedAdminRoute";
+import ScrollToTop from "./components/ScrollToTop";
 
 import Home from "./pages/Home";
 import About from "./pages/About";
@@ -21,11 +22,19 @@ import AdminEvents from "./admin/Events";
 import AdminBlogs from "./pages/AdminBlogs";
 import { LanguageProvider } from "./components/LanguageProvider";
 
+function AdminRoute({ children }) {
+  return (
+    <ProtectedAdminRoute>
+      <AdminLayout>{children}</AdminLayout>
+    </ProtectedAdminRoute>
+  );
+}
+
 function App() {
   return (
     <LanguageProvider>
       <BrowserRouter>
-        <ScrollToTop /> {/* <-- 2. Place it right here */}
+        <ScrollToTop />
         <Routes>
           {/* ================= PUBLIC DOCTOR WEBSITE ================= */}
 
@@ -118,10 +127,39 @@ function App() {
 
           {/* ================= ADMIN PORTAL ================= */}
           <Route path="/admin/login" element={<AdminLogin />} />
-          <Route path="/admin" element={<AdminLayout><Dashboard /></AdminLayout>} />
-          <Route path="/admin/appointments" element={<AdminLayout><AdminAppointments /></AdminLayout>} />
-          <Route path="/admin/events" element={<AdminLayout><AdminEvents /></AdminLayout>} />
-          <Route path="/admin/blogs" element={<AdminLayout><AdminBlogs /></AdminLayout>} />
+          <Route
+            path="/admin"
+            element={
+              <AdminRoute>
+                <Dashboard />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/appointments"
+            element={
+              <AdminRoute>
+                <AdminAppointments />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/events"
+            element={
+              <AdminRoute>
+                <AdminEvents />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/blogs"
+            element={
+              <AdminRoute>
+                <AdminBlogs />
+              </AdminRoute>
+            }
+          />
+          <Route path="/admin/*" element={<Navigate to="/admin/login" replace />} />
 
           {/* 404 Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
