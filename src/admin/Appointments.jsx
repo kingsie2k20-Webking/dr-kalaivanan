@@ -3,6 +3,7 @@ import {
   Calendar,
   Clock,
   Phone,
+  Mail,
   Search,
   Trash2,
   RefreshCw,
@@ -23,7 +24,7 @@ export default function AdminAppointments() {
 
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState("today"); // "today" | "upcoming" | "all"
+  const [viewMode, setViewMode] = useState("today"); // "today" | "upcoming" | "all" | "custom"
   const [selectedDate, setSelectedDate] = useState(todayIso);
   const [searchTerm, setSearchTerm] = useState("");
   const [deletingId, setDeletingId] = useState(null);
@@ -35,9 +36,11 @@ export default function AdminAppointments() {
     try {
       const { data, error } = await supabase
         .from("appointments")
-        .select("*")
+        .select(
+          "id, patient_name, email, phone, appointment_date, appointment_time, message, created_at, reason_for_visit"
+        )
         .order("appointment_date", { ascending: true })
-        .order("created_at", { ascending: false });
+        .order("appointment_time", { ascending: true });
 
       if (error) throw error;
       setAppointments(data || []);
@@ -95,9 +98,11 @@ export default function AdminAppointments() {
 
       const matchesQuery =
         !q ||
-        (item.patient_name || item.name || "").toLowerCase().includes(q) ||
+        (item.patient_name || "").toLowerCase().includes(q) ||
+        (item.email || "").toLowerCase().includes(q) ||
         (item.phone || "").toLowerCase().includes(q) ||
-        (item.reason || item.service || item.notes || "").toLowerCase().includes(q);
+        (item.reason_for_visit || "").toLowerCase().includes(q) ||
+        (item.message || "").toLowerCase().includes(q);
 
       return matchesDate && matchesQuery;
     });
@@ -130,12 +135,18 @@ export default function AdminAppointments() {
       {/* Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-cyan-200 bg-cyan-50/60 p-5">
-          <p className="text-xs font-bold uppercase text-cyan-800">Today's Appointments</p>
+          <p className="text-xs font-bold uppercase text-cyan-800">
+            Today's Appointments
+          </p>
           <p className="mt-2 text-2xl font-extrabold text-cyan-950">{counts.today}</p>
         </div>
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
-          <p className="text-xs font-bold uppercase text-emerald-800">Upcoming (Incl. Today)</p>
-          <p className="mt-2 text-2xl font-extrabold text-emerald-950">{counts.upcoming}</p>
+          <p className="text-xs font-bold uppercase text-emerald-800">
+            Upcoming (Incl. Today)
+          </p>
+          <p className="mt-2 text-2xl font-extrabold text-emerald-950">
+            {counts.upcoming}
+          </p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <p className="text-xs font-bold uppercase text-slate-500">Total Records</p>
@@ -160,7 +171,7 @@ export default function AdminAppointments() {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search patient name, phone, or reason..."
+            placeholder="Search name, email, phone, reason, or message..."
             className="w-full rounded-xl border border-slate-300 py-2 pr-3 pl-9 text-sm focus:border-cyan-700 focus:outline-none"
           />
         </div>
@@ -217,42 +228,53 @@ export default function AdminAppointments() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase text-slate-600">
                 <tr>
-                  <th className="px-5 py-3.5">Patient</th>
+                  <th className="px-5 py-3.5">Patient & Contact</th>
                   <th className="px-5 py-3.5">Date & Time</th>
-                  <th className="px-5 py-3.5">Reason / Notes</th>
+                  <th className="px-5 py-3.5">Reason for Visit & Message</th>
                   <th className="px-5 py-3.5 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filtered.map((row) => (
                   <tr key={row.id} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-4">
+                    <td className="px-5 py-4 align-top">
                       <p className="font-bold text-slate-900">
-                        {row.patient_name || row.name || "Patient"}
+                        {row.patient_name || "Patient"}
                       </p>
                       {row.phone && (
-                        <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-slate-500">
-                          <Phone size={12} />
+                        <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-600">
+                          <Phone size={12} className="text-cyan-700" />
                           {row.phone}
                         </p>
                       )}
+                      {row.email && (
+                        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
+                          <Mail size={12} className="text-slate-400" />
+                          {row.email}
+                        </p>
+                      )}
                     </td>
-                    <td className="px-5 py-4 text-xs text-slate-700">
+                    <td className="px-5 py-4 align-top text-xs text-slate-700">
                       <div className="flex items-center gap-1.5 font-semibold">
                         <Calendar size={13} className="text-cyan-700" />
                         {row.appointment_date || "—"}
                       </div>
-                      {(row.time_slot || row.appointment_time) && (
+                      {row.appointment_time && (
                         <div className="mt-1 flex items-center gap-1.5 text-slate-500">
                           <Clock size={13} />
-                          {row.time_slot || row.appointment_time}
+                          {row.appointment_time}
                         </div>
                       )}
                     </td>
-                    <td className="px-5 py-4 text-xs text-slate-600">
-                      {row.reason || row.service || row.notes || "General consultation"}
+                    <td className="px-5 py-4 align-top text-xs text-slate-700">
+                      <p className="font-semibold text-slate-900">
+                        {row.reason_for_visit || "General consultation"}
+                      </p>
+                      {row.message && (
+                        <p className="mt-1 max-w-md text-slate-600">{row.message}</p>
+                      )}
                     </td>
-                    <td className="px-5 py-4 text-right">
+                    <td className="px-5 py-4 text-right align-top">
                       <button
                         type="button"
                         disabled={deletingId === row.id}
